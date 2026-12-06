@@ -113,7 +113,7 @@ public sealed class StatsService : IStatsService
             }
         }
 
-        return result;
+        return NormalizeAge(target, result);
     }
 
     /// <inheritdoc />
@@ -179,7 +179,7 @@ public sealed class StatsService : IStatsService
                 {
                     // A result was recorded (e.g. after a clean-up) while this scan ran: the scan saw the folder before it
                     // and must not undo it.
-                    return await _store.GetAsync(StoreName(target, _catalog.CurrentServer)) ?? result;
+                    return NormalizeAge(target, await _store.GetAsync(StoreName(target, _catalog.CurrentServer))) ?? result;
                 }
 
                 // Another server may have recorded a result for this shared disk (e.g. after a clean-up) while this scan ran.
@@ -190,7 +190,7 @@ public sealed class StatsService : IStatsService
                     var stored = await _store.GetAsync(StoreName(target, _catalog.CurrentServer));
                     if (stored is { Success: true } && stored.CalculatedAt > startedAt)
                     {
-                        return stored;
+                        return NormalizeAge(target, stored)!;
                     }
                 }
 
@@ -336,6 +336,11 @@ public sealed class StatsService : IStatsService
         result.MachineId = _catalog.CurrentServer.MachineId;
         result.SiteKey = _catalog.CurrentServer.SiteKey;
 
+        if (!target.AgeIsMeaningful)
+        {
+            result.OldestFileLastWriteTime = null;
+        }
+
         if (overwriteDisk || result.DiskTotalBytes == null || result.DiskFreeBytes == null)
         {
             var usage = _disk.Read(target.Path);
@@ -346,6 +351,28 @@ public sealed class StatsService : IStatsService
             }
         }
     }
+
+    // A result stored before the age was dropped for this target (or written by an older instance) may still carry a date:
+    // report none. The stored object is not modified, as a store may hand out a shared instance.
+    private static FolderSizeResult? NormalizeAge(StatsTarget target, FolderSizeResult? result) =>
+        !target.AgeIsMeaningful && result?.OldestFileLastWriteTime != null
+            ? WithoutAge(result)
+            : result;
+
+    private static FolderSizeResult WithoutAge(FolderSizeResult source) => new()
+    {
+        SizeInBytes = source.SizeInBytes,
+        FileCount = source.FileCount,
+        OldestFileLastWriteTime = null,
+        CalculatedAt = source.CalculatedAt,
+        ErrorMessage = source.ErrorMessage,
+        TargetKey = source.TargetKey,
+        MachineId = source.MachineId,
+        SiteKey = source.SiteKey,
+        ServerName = source.ServerName,
+        DiskTotalBytes = source.DiskTotalBytes,
+        DiskFreeBytes = source.DiskFreeBytes
+    };
 
     private FolderSizeResult Failed(StatsTarget target, string message)
     {
