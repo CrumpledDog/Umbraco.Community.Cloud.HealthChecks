@@ -113,7 +113,11 @@ public sealed class StatsService : IStatsService
             }
         }
 
-        return result;
+        // Results stored before the age was dropped for this target (or by an older instance) may still carry a date: report none.
+        // The stored object is not modified, as a store may hand out a shared instance.
+        return !target.AgeIsMeaningful && result?.OldestFileLastWriteTime != null
+            ? WithoutAge(result)
+            : result;
     }
 
     /// <inheritdoc />
@@ -336,6 +340,11 @@ public sealed class StatsService : IStatsService
         result.MachineId = _catalog.CurrentServer.MachineId;
         result.SiteKey = _catalog.CurrentServer.SiteKey;
 
+        if (!target.AgeIsMeaningful)
+        {
+            result.OldestFileLastWriteTime = null;
+        }
+
         if (overwriteDisk || result.DiskTotalBytes == null || result.DiskFreeBytes == null)
         {
             var usage = _disk.Read(target.Path);
@@ -346,6 +355,21 @@ public sealed class StatsService : IStatsService
             }
         }
     }
+
+    private static FolderSizeResult WithoutAge(FolderSizeResult source) => new()
+    {
+        SizeInBytes = source.SizeInBytes,
+        FileCount = source.FileCount,
+        OldestFileLastWriteTime = null,
+        CalculatedAt = source.CalculatedAt,
+        ErrorMessage = source.ErrorMessage,
+        TargetKey = source.TargetKey,
+        MachineId = source.MachineId,
+        SiteKey = source.SiteKey,
+        ServerName = source.ServerName,
+        DiskTotalBytes = source.DiskTotalBytes,
+        DiskFreeBytes = source.DiskFreeBytes
+    };
 
     private FolderSizeResult Failed(StatsTarget target, string message)
     {

@@ -137,7 +137,7 @@ public sealed class StatsTargetCatalog : IStatsTargetCatalog
         return new List<StatsTarget>
         {
             new(StatsTargetKeys.UmbracoLogs, "Umbraco logs", logsPath, StatsScope.Shared, StatsKind.Folder, true),
-            new(StatsTargetKeys.NuGetCache, testMode ? "NuGet cache (test mode)" : "NuGet cache", nugetPath, StatsScope.Shared, StatsKind.Folder, onAzure),
+            new(StatsTargetKeys.NuGetCache, testMode ? "NuGet cache (test mode)" : "NuGet cache", nugetPath, StatsScope.Shared, StatsKind.Folder, onAzure) { AgeIsMeaningful = false },
             new(StatsTargetKeys.LocalTemp, "Local temp", tempPath, StatsScope.PerInstance, StatsKind.Folder, onAzure),
             new(StatsTargetKeys.HomeDisk, homeDisplayName, homeDiskPath, StatsScope.Shared, StatsKind.Disk, diskApplies),
             new(StatsTargetKeys.LocalDisk, localDisplayName, localDiskPath, StatsScope.PerInstance, StatsKind.Disk, localDiskApplies),

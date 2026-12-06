@@ -213,6 +213,87 @@ public class ServiceTests
 
         Assert.Contains("took longer than the limit", result.ErrorMessage);
     }
+
+    [Fact]
+    public async Task Record_reports_no_oldest_file_age_for_the_nuget_cache()
+    {
+        var (svc, store, _, root) = Create();
+        using var _r = root;
+        var old = new DateTime(2015, 1, 1, 0, 0, 0, DateTimeKind.Local);
+        var input = new FolderSizeResult { SizeInBytes = 5, FileCount = 1, OldestFileLastWriteTime = old, CalculatedAt = DateTime.UtcNow };
+
+        await svc.RecordAsync(StatsTargetKeys.NuGetCache, input);
+
+        Assert.Null(store.Items["stats:shared:site1:nuget-cache"].OldestFileLastWriteTime);
+        Assert.Null(store.Items["NuGetCacheSizeHealthCheck"].OldestFileLastWriteTime);
+    }
+
+    [Fact]
+    public async Task Record_keeps_the_oldest_file_age_for_other_targets()
+    {
+        var (svc, store, _, root) = Create();
+        using var _r = root;
+        var old = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Local);
+
+        await svc.RecordAsync(StatsTargetKeys.UmbracoLogs, new FolderSizeResult { FileCount = 1, OldestFileLastWriteTime = old, CalculatedAt = DateTime.UtcNow });
+        await svc.RecordAsync(StatsTargetKeys.LocalTemp, new FolderSizeResult { FileCount = 1, OldestFileLastWriteTime = old, CalculatedAt = DateTime.UtcNow });
+
+        Assert.Equal(old, store.Items["stats:shared:site1:umbraco-logs"].OldestFileLastWriteTime);
+        Assert.Equal(old, store.Items["stats:instance:m1:local-temp"].OldestFileLastWriteTime);
+    }
+
+    [Fact]
+    public async Task Get_latest_clears_a_stored_nuget_cache_age_without_changing_the_stored_result()
+    {
+        var (svc, store, _, root) = Create();
+        using var _r = root;
+        var old = new DateTime(2015, 1, 1, 0, 0, 0, DateTimeKind.Local);
+        var stored = new FolderSizeResult { SizeInBytes = 9, FileCount = 3, OldestFileLastWriteTime = old, CalculatedAt = DateTime.UtcNow, TargetKey = StatsTargetKeys.NuGetCache };
+        store.Items["stats:shared:site1:nuget-cache"] = stored;
+
+        var current = await svc.GetLatestAsync(StatsTargetKeys.NuGetCache);
+
+        Assert.Null(current!.OldestFileLastWriteTime);
+        Assert.Equal(9, current.SizeInBytes);
+        Assert.Equal(3, current.FileCount);
+        Assert.Equal(old, stored.OldestFileLastWriteTime);
+    }
+
+    [Fact]
+    public async Task Get_latest_clears_a_legacy_nuget_cache_age()
+    {
+        var (svc, store, _, root) = Create();
+        using var _r = root;
+        var old = new DateTime(2015, 1, 1, 0, 0, 0, DateTimeKind.Local);
+        store.Items["NuGetCacheSizeHealthCheck"] = new FolderSizeResult { SizeInBytes = 9, OldestFileLastWriteTime = old, CalculatedAt = DateTime.UtcNow };
+
+        var current = await svc.GetLatestAsync(StatsTargetKeys.NuGetCache);
+
+        Assert.Equal(9, current!.SizeInBytes);
+        Assert.Null(current.OldestFileLastWriteTime);
+    }
+
+    [Fact]
+    public async Task Get_latest_keeps_the_age_for_other_targets()
+    {
+        var (svc, store, _, root) = Create();
+        using var _r = root;
+        var old = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Local);
+        store.Items["stats:shared:site1:umbraco-logs"] = new FolderSizeResult { FileCount = 1, OldestFileLastWriteTime = old, CalculatedAt = DateTime.UtcNow };
+
+        var current = await svc.GetLatestAsync(StatsTargetKeys.UmbracoLogs);
+
+        Assert.Equal(old, current!.OldestFileLastWriteTime);
+    }
+
+    [Fact]
+    public void Only_the_nuget_cache_target_has_no_meaningful_age()
+    {
+        using var root = new TempFolder();
+        var catalog = Build.TestModeCatalog(root.Path);
+
+        Assert.Equal(new[] { StatsTargetKeys.NuGetCache }, catalog.Targets.Where(t => !t.AgeIsMeaningful).Select(t => t.Key));
+    }
 }
 
 public class ClaimTests

@@ -54,7 +54,15 @@ public sealed record StatsTarget(
     string Path,
     StatsScope Scope,
     StatsKind Kind,
-    bool AppliesToThisHost);
+    bool AppliesToThisHost)
+{
+    /// <summary>
+    /// False when the age of the oldest file says nothing about the folder (for example the NuGet cache, where extracted
+    /// package files keep the dates they were built with). Results for such a target report
+    /// <see cref="FolderSizeResult.OldestFileLastWriteTime"/> as null and never get age thresholds. Defaults to true.
+    /// </summary>
+    public bool AgeIsMeaningful { get; init; } = true;
+}
 
 /// <summary>Well-known <see cref="StatsTarget.Key"/> values.</summary>
 public static class StatsTargetKeys
