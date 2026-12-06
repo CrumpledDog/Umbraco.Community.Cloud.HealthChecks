@@ -11,14 +11,16 @@
     is a floating NuGet *minimum*, not an exact pin, so it can still resolve upward into the next major
     if anything in the dependency graph ends up requiring a higher version.
 
-    The upper bound is 19.0.0-0, not 19.0.0: NuGet sorts 19.0.0-beta1 below 19.0.0, so a bound of 19.0.0 would
-    still admit Umbraco 19 pre-releases (the develop/v2 line). "-0" is the lowest possible pre-release label, so
-    it excludes every 19 build. v1 supports Umbraco 17 and 18 only; CI runs the DemoSite on 17.
+    The upper bound is 19.0.0 (exclusive). A pre-release of 19 sorts below 19.0.0, so it is still admitted, but only
+    for a consumer that opts into pre-releases, and Umbraco 19 needs net11 so it cannot restore on this line anyway.
+    Do not tighten the bound to 19.0.0-0 to exclude them: NuGet.org rejects a package whose nuspec has that
+    dependency version ("invalid Version"), which fails the publish step. v1 supports Umbraco 17 and 18 only; CI runs
+    the DemoSite on 17.
   -->
   <ItemGroup>
-    <PackageVersion Include="Umbraco.Cms" Version="[17.7.0,19.0.0-0)" />
-    <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="[17.7.0,19.0.0-0)" />
-    <PackageVersion Include="Umbraco.Cms.Web.Common" Version="[17.0.0,19.0.0-0)" />
+    <PackageVersion Include="Umbraco.Cms" Version="[17.7.0,19.0.0)" />
+    <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="[17.7.0,19.0.0)" />
+    <PackageVersion Include="Umbraco.Cms.Web.Common" Version="[17.0.0,19.0.0)" />
     <PackageVersion Include="Microsoft.ICU.ICU4C.Runtime" Version="72.1.0.3" />
   </ItemGroup>
 
