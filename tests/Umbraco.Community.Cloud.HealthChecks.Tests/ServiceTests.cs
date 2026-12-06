@@ -286,6 +286,69 @@ public class ServiceTests
         Assert.Equal(old, current!.OldestFileLastWriteTime);
     }
 
+    private sealed class SingleTargetCatalog : IStatsTargetCatalog
+    {
+        private readonly StatsTarget _target;
+
+        public SingleTargetCatalog(StatsTarget target) => _target = target;
+
+        public IReadOnlyList<StatsTarget> Targets => new[] { _target };
+
+        public ServerKey CurrentServer { get; } = new("m1", "site1");
+
+        public HostingPlatform Platform => HostingPlatform.AzureWebApp;
+
+        public StatsTarget? Find(string key) => string.Equals(key, _target.Key, StringComparison.OrdinalIgnoreCase) ? _target : null;
+    }
+
+    private static (StatsService svc, InMemoryResultStore store, DateTime now) CreateNuGetMeasure(TempFolder root)
+    {
+        var store = new InMemoryResultStore();
+        var target = new StatsTarget(StatsTargetKeys.NuGetCache, "NuGet cache", root.Path, StatsScope.Shared, StatsKind.Folder, true) { AgeIsMeaningful = false };
+        var now = new DateTime(2030, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        var svc = Build.Service(store, new SingleTargetCatalog(target), new FakeDiskReader { Usage = new DiskUsage(1000, 250) });
+        svc.UtcNow = () => now;
+        return (svc, store, now);
+    }
+
+    [Fact]
+    public async Task Measure_clears_the_age_of_a_newer_result_published_by_another_server_during_the_scan()
+    {
+        using var root = new TempFolder();
+        var (svc, store, now) = CreateNuGetMeasure(root);
+        var old = new DateTime(2015, 1, 1, 0, 0, 0, DateTimeKind.Local);
+        svc.Scanner = (_, at, _) =>
+        {
+            store.Items["stats:shared:site1:nuget-cache"] = new FolderSizeResult { SizeInBytes = 7, OldestFileLastWriteTime = old, CalculatedAt = at.AddMinutes(1) };
+            return new FolderSizeResult { SizeInBytes = 1, OldestFileLastWriteTime = old, CalculatedAt = at };
+        };
+
+        var result = await svc.MeasureAsync(StatsTargetKeys.NuGetCache);
+
+        Assert.Equal(7, result.SizeInBytes);
+        Assert.Null(result.OldestFileLastWriteTime);
+        Assert.Equal(old, store.Items["stats:shared:site1:nuget-cache"].OldestFileLastWriteTime); // stored object untouched
+    }
+
+    [Fact]
+    public async Task Measure_clears_the_age_of_a_result_recorded_while_the_scan_ran()
+    {
+        using var root = new TempFolder();
+        var (svc, store, _) = CreateNuGetMeasure(root);
+        var old = new DateTime(2015, 1, 1, 0, 0, 0, DateTimeKind.Local);
+        svc.Scanner = (_, at, _) =>
+        {
+            svc.RecordAsync(StatsTargetKeys.NuGetCache, new FolderSizeResult { SizeInBytes = 3, CalculatedAt = at }).GetAwaiter().GetResult();
+            store.Items["stats:shared:site1:nuget-cache"] = new FolderSizeResult { SizeInBytes = 3, OldestFileLastWriteTime = old, CalculatedAt = at };
+            return new FolderSizeResult { SizeInBytes = 1, OldestFileLastWriteTime = old, CalculatedAt = at };
+        };
+
+        var result = await svc.MeasureAsync(StatsTargetKeys.NuGetCache);
+
+        Assert.Equal(3, result.SizeInBytes);
+        Assert.Null(result.OldestFileLastWriteTime);
+    }
+
     [Fact]
     public void Only_the_nuget_cache_target_has_no_meaningful_age()
     {
