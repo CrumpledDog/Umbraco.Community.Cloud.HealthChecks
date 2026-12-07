@@ -84,13 +84,36 @@ public class ThresholdTests
     // --- adaptive NuGet
 
     [Fact]
-    public void NuGet_error_is_half_the_home_quota_rounded_to_gb_and_warning_is_75_percent_of_that()
+    public void NuGet_error_is_capped_at_5gb_on_a_large_quota_and_warning_is_75_percent_of_that()
     {
-        // 100 GB quota -> error 50 GB; warning 37.5 GB rounds to 38 GB
+        // 100 GB quota -> 50% would be 50 GB, capped to 5 GB; warning 3.75 GB rounds to 4 GB
         var t = Create(Real(), new DiskUsage(100 * Gb, 90 * Gb)).Resolve(StatsTargetKeys.NuGetCache);
 
-        Assert.Equal(50 * 1024, t.SizeErrorMb);
-        Assert.Equal(38 * 1024, t.SizeWarningMb);
+        Assert.Equal(5 * 1024, t.SizeErrorMb);
+        Assert.Equal(4 * 1024, t.SizeWarningMb);
+    }
+
+    [Theory]
+    [InlineData(10L, 5120L, 4096L)] // exactly at the cap
+    [InlineData(250L, 5120L, 4096L)] // a 250 GB add-on quota
+    [InlineData(500L, 5120L, 4096L)] // a 500 GB volume
+    [InlineData(8L, 4096L, 3072L)] // below the cap: 50% of 8 GB, warning 3 GB
+    public void NuGet_error_follows_the_quota_below_the_cap_and_is_capped_above_it(long quotaGb, long expectedErrorMb, long expectedWarningMb)
+    {
+        var t = Create(Real(), new DiskUsage(quotaGb * Gb, 0)).Resolve(StatsTargetKeys.NuGetCache);
+
+        Assert.Equal(expectedErrorMb, t.SizeErrorMb);
+        Assert.Equal(expectedWarningMb, t.SizeWarningMb);
+    }
+
+    [Fact]
+    public void NuGet_cap_applies_to_the_quota_passed_in_with_the_measurement()
+    {
+        // The measured total is used before the disk reader, and is capped the same way
+        var t = Create(Real(), new DiskUsage(6 * Gb, 0)).Resolve(StatsTargetKeys.NuGetCache, 250L * Gb);
+
+        Assert.Equal(5120, t.SizeErrorMb);
+        Assert.Equal(4096, t.SizeWarningMb);
     }
 
     [Fact]
@@ -104,12 +127,12 @@ public class ThresholdTests
     }
 
     [Fact]
-    public void NuGet_falls_back_to_3gb_when_the_quota_cannot_be_read()
+    public void NuGet_falls_back_to_the_5gb_cap_when_the_quota_cannot_be_read()
     {
         var t = Create(Real(), null).Resolve(StatsTargetKeys.NuGetCache);
 
-        Assert.Equal(3072, t.SizeErrorMb);
-        Assert.Equal(2048, t.SizeWarningMb);
+        Assert.Equal(5120, t.SizeErrorMb);
+        Assert.Equal(4096, t.SizeWarningMb);
     }
 
     [Fact]
@@ -121,6 +144,29 @@ public class ThresholdTests
 
         Assert.Equal(8192, t.SizeErrorMb);
         Assert.Equal(6144, t.SizeWarningMb);
+    }
+
+    [Fact]
+    public void NuGet_configured_values_win_over_the_cap()
+    {
+        var o = Real();
+        o.NuGetCache.ErrorThresholdMb = 20 * 1024;
+        o.NuGetCache.WarningThresholdMb = 12 * 1024;
+        var t = Create(o, new DiskUsage(250 * Gb, 0)).Resolve(StatsTargetKeys.NuGetCache);
+
+        Assert.Equal(20 * 1024, t.SizeErrorMb);
+        Assert.Equal(12 * 1024, t.SizeWarningMb);
+    }
+
+    [Fact]
+    public void NuGet_configured_warning_alone_keeps_the_capped_default_error()
+    {
+        var o = Real();
+        o.NuGetCache.WarningThresholdMb = 1000;
+        var t = Create(o, new DiskUsage(250 * Gb, 0)).Resolve(StatsTargetKeys.NuGetCache);
+
+        Assert.Equal(5120, t.SizeErrorMb);
+        Assert.Equal(1000, t.SizeWarningMb);
     }
 
     [Fact]
@@ -144,6 +190,16 @@ public class ThresholdTests
         Assert.Equal(ThresholdLevel.Ok, t.Evaluate(StatsTargetKeys.NuGetCache, new FolderSizeResult { SizeInBytes = 1 * Gb }, Now).Level);
         Assert.Equal(ThresholdLevel.Warning, t.Evaluate(StatsTargetKeys.NuGetCache, new FolderSizeResult { SizeInBytes = 2 * Gb }, Now).Level);
         Assert.Equal(ThresholdLevel.Error, t.Evaluate(StatsTargetKeys.NuGetCache, new FolderSizeResult { SizeInBytes = 3 * Gb }, Now).Level);
+    }
+
+    [Fact]
+    public void NuGet_evaluation_on_a_large_quota_uses_the_capped_thresholds()
+    {
+        var t = Create(Real(), new DiskUsage(250 * Gb, 0));
+
+        Assert.Equal(ThresholdLevel.Ok, t.Evaluate(StatsTargetKeys.NuGetCache, new FolderSizeResult { SizeInBytes = (long)(1.82 * Gb), DiskTotalBytes = 250 * Gb }, Now).Level);
+        Assert.Equal(ThresholdLevel.Warning, t.Evaluate(StatsTargetKeys.NuGetCache, new FolderSizeResult { SizeInBytes = 4 * Gb, DiskTotalBytes = 250 * Gb }, Now).Level);
+        Assert.Equal(ThresholdLevel.Error, t.Evaluate(StatsTargetKeys.NuGetCache, new FolderSizeResult { SizeInBytes = 5 * Gb, DiskTotalBytes = 250 * Gb }, Now).Level);
     }
 
     // --- percentages
