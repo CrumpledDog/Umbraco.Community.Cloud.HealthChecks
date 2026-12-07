@@ -95,7 +95,7 @@ namespace Umbraco.Community.Cloud.HealthChecks
 
             /// <summary>
             /// Error threshold in MB for NuGet cache size.
-            /// When null (default), automatically calculates as 50% of total home directory size (rounded to nearest GB).
+            /// When null (default), automatically calculates as 50% of total home directory size (rounded to nearest GB), capped at 5 GB.
             /// </summary>
             public long? ErrorThresholdMb { get; set; } = null;
         }

@@ -88,10 +88,10 @@ You can configure the thresholds for each health check in your `appsettings.json
 
 - **ErrorThresholdMb** (default: `null`)  
   Error threshold in MB for NuGet cache size.  
-  When `null` (default), automatically calculates as **50% of total home directory size** (rounded to nearest GB).  
-  Example: If `C:\home` has 20 GB total capacity, error threshold becomes 10 GB.  
+  When `null` (default), automatically calculates as **50% of total home directory size** (rounded to nearest GB), **capped at 5 GB**.  
+  Example: If `C:\home` has 6 GB total capacity, error threshold becomes 3 GB. If it has 250 GB, the cap applies and the error threshold is 5 GB (warning 4 GB).  
   
-  **Intelligent Defaults:** These dynamic thresholds adapt to your Azure environment's actual storage capacity. In a load-balanced environment with 250 GB storage, you'd get ~125 GB error threshold instead of the old fixed 3 GB limit. You can still override with explicit values if needed.
+  **Intelligent Defaults:** On a small quota the threshold follows the quota, so the cache cannot quietly use half of the disk. The NuGet cache grows with the packages restored, not with the size of the disk, so on a large quota the cap keeps the threshold at a level that is still useful. When the quota cannot be read the error threshold is 5 GB. Explicit values always win.
 
 ### Umbraco Logs Health Check
 
@@ -172,7 +172,7 @@ This sets:
 - Error threshold to 8 GB (8192 MB)
 
 **When to override:**
-- You want more conservative thresholds than the automatic 50%/75% calculation
+- You want different thresholds than the automatic calculation (50% of the quota capped at 5 GB, then 75% of that for warning)
 - You have specific storage capacity constraints
 - You need consistent thresholds across different environments
 
