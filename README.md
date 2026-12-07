@@ -38,7 +38,7 @@ This approach is especially valuable for large folders (NuGet cache, logs) where
   - Asks the OS for quota-aware figures (`GetDiskFreeSpaceEx` on Windows, `statvfs` on Linux) for instant results (no scanning required)
 
 - **NuGet Cache Size** - Monitors the size of the NuGet cache directory (Umbraco Cloud and Azure Web Apps only)
-  - **Intelligent defaults**: Automatically calculates thresholds based on total home directory size (50% for error, 75% of error for warning)
+  - **Intelligent defaults**: Automatically calculates thresholds from the total home directory size (50% for error, capped at 5 GB; 75% of error for warning)
   - Uses background scanning with distributed cache
   - Displays calculation timestamp
   
