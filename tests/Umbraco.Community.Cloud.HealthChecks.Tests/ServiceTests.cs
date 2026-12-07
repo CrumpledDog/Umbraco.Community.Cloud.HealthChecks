@@ -604,8 +604,9 @@ public class SecondReviewFixTests
 
         Assert.Equal(ThresholdLevel.Error, thresholds.Evaluate(StatsTargetKeys.NuGetCache, remote).Level);
         Assert.Equal(3072, thresholds.Resolve(StatsTargetKeys.NuGetCache, 6 * Gb).SizeErrorMb);
-        // Without quota metadata the local quota (100 GB -> 50 GB error) applies
-        Assert.Equal(ThresholdLevel.Ok, thresholds.Evaluate(StatsTargetKeys.NuGetCache, noQuota).Level);
+        // Without quota metadata this host's quota applies: 100 GB, so the capped 5 GB error and 4 GB warning thresholds
+        Assert.Equal(ThresholdLevel.Warning, thresholds.Evaluate(StatsTargetKeys.NuGetCache, noQuota).Level);
+        Assert.Equal(ThresholdLevel.Ok, thresholds.Evaluate(StatsTargetKeys.NuGetCache, new FolderSizeResult { SizeInBytes = 3 * Gb }).Level);
     }
 
     [Fact]

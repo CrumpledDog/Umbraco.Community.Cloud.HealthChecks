@@ -26,7 +26,10 @@ public interface IStatsThresholds
 /// <inheritdoc />
 public sealed class StatsThresholds : IStatsThresholds
 {
-    private const long FallbackNuGetErrorMb = 3072;
+    // The NuGet cache grows with the packages restored, not with the size of the disk, so the quota-derived default is
+    // capped: 50% of a 250 GB quota would never fire for a cache that is normally a couple of GB. Also the fallback
+    // when the quota cannot be read.
+    private const long NuGetErrorCeilingMb = 5120;
 
     private readonly CloudHealthChecksOptions _options;
     private readonly IStatsTargetCatalog _catalog;
@@ -176,14 +179,14 @@ public sealed class StatsThresholds : IStatsThresholds
         return new ThresholdEvaluation(level, reasons);
     }
 
-    /// <summary>50% of the home quota rounded to the nearest GB; 3 GB when the quota cannot be read.</summary>
+    /// <summary>50% of the home quota rounded to the nearest GB, capped at 5 GB; 5 GB when the quota cannot be read.</summary>
     private long CalculateNuGetError(long? measuredTotalBytes)
     {
         try
         {
             if (measuredTotalBytes is > 0)
             {
-                return (long)(Math.Round(measuredTotalBytes.Value / (1024.0 * 1024.0) * 0.5 / 1024.0) * 1024.0);
+                return Math.Min(NuGetErrorCeilingMb, (long)(Math.Round(measuredTotalBytes.Value / (1024.0 * 1024.0) * 0.5 / 1024.0) * 1024.0));
             }
 
             var homePath = _options.LocalTestMode
@@ -194,7 +197,7 @@ public sealed class StatsThresholds : IStatsThresholds
             if (usage is { TotalBytes: > 0 } u)
             {
                 var totalMb = u.TotalBytes / (1024.0 * 1024.0);
-                return (long)(Math.Round(totalMb * 0.5 / 1024.0) * 1024.0);
+                return Math.Min(NuGetErrorCeilingMb, (long)(Math.Round(totalMb * 0.5 / 1024.0) * 1024.0));
             }
         }
         catch
@@ -202,7 +205,7 @@ public sealed class StatsThresholds : IStatsThresholds
             // fall through to the safe default
         }
 
-        return FallbackNuGetErrorMb;
+        return NuGetErrorCeilingMb;
     }
 
     /// <summary>75% of the error threshold rounded to the nearest GB.</summary>
