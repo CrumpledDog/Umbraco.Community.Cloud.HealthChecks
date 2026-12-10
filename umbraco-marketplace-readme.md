@@ -4,6 +4,9 @@
 
 [![CI](https://github.com/CrumpledDog/Umbraco.Community.Cloud.HealthChecks/actions/workflows/ci.yml/badge.svg)](https://github.com/CrumpledDog/Umbraco.Community.Cloud.HealthChecks/actions/workflows/ci.yml) [![NuGet](https://img.shields.io/nuget/v/Umbraco.Community.Cloud.HealthChecks.svg)](https://www.nuget.org/packages/Umbraco.Community.Cloud.HealthChecks)
 
+**v1 is for Umbraco 17 and 18** (.NET 10)  
+**v2 is for Umbraco 19** (.NET 11)
+
 
 Health checks that keep an eye on disk and folder usage for Umbraco sites on **Umbraco Cloud**, **Azure Web Apps**, and plain **VMs or containers**: log growth, the NuGet cache and Azure storage quotas, with a small API so other packages can use the same measurements.
 
@@ -178,7 +181,7 @@ Notes:
 
 ## Requirements
 
-- Umbraco CMS v17 or v18 (the v1 line; Umbraco 19 is supported from v2)
+- Umbraco CMS 17 or 18 with package v1, or Umbraco CMS 19 with package v2 (see the versions at the top)
 - Umbraco Cloud, Azure Web Apps (Windows or Linux), or any other host (VM, container) for the Umbraco Logs check
 
 ## Proactive Monitoring
