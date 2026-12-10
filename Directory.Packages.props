@@ -4,19 +4,20 @@
   </PropertyGroup>
 
   <!--
-    These files are intended to always diverge between the develop/v1 (Umbraco 17) and develop/v2
-    (Umbraco 18) branch lines once v2 exists - see /.gitattributes and CONTRIBUTING.md.
+    These files are intended to always diverge between the develop/v1 (Umbraco 17 and 18, net10) and
+    develop/v2 (Umbraco 19, net11) branch lines - see /.gitattributes and CONTRIBUTING.md.
 
-    The Umbraco.Cms.* pins below are bounded ranges, not bare versions - a bare version (e.g. "17.7.0")
+    The Umbraco.Cms.* pins below are bounded ranges, not bare versions - a bare version (e.g. "19.0.0")
     is a floating NuGet *minimum*, not an exact pin, so it can still resolve upward into the next major
-    if anything in the dependency graph ends up requiring a higher version. This template only ever
-    scaffolds the develop/v1 (Umbraco 17) starting point (see template.json), so capping below 18.0.0
-    is always correct here - bump the upper bound too if this template line is ever retargeted.
+    if anything in the dependency graph ends up requiring a higher version.
+
+    The upper bound is 20.0.0 (exclusive), not 20.0.0-0: NuGet.org rejects a package whose nuspec has a
+    dependency version with a "-0" pre-release label ("invalid Version"), which fails the publish step.
   -->
   <ItemGroup>
-    <PackageVersion Include="Umbraco.Cms" Version="19.0.0-rc3" />
-    <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="19.0.0-rc3" />
-    <PackageVersion Include="Umbraco.Cms.Web.Common" Version="19.0.0-rc3" />
+    <PackageVersion Include="Umbraco.Cms" Version="[19.0.0,20.0.0)" />
+    <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="[19.0.0,20.0.0)" />
+    <PackageVersion Include="Umbraco.Cms.Web.Common" Version="[19.0.0,20.0.0)" />
     <PackageVersion Include="Microsoft.ICU.ICU4C.Runtime" Version="72.1.0.3" />
   </ItemGroup>
 
