@@ -103,9 +103,9 @@ namespace Umbraco.Community.Cloud.HealthChecks
         public class UmbracoLogsOptions
         {
             /// <summary>
-            /// Warning threshold in MB for logs folder size (default: 250 MB)
+            /// Warning threshold in MB for logs folder size (default: 400 MB)
             /// </summary>
-            public long WarningThresholdMb { get; set; } = 250;
+            public long WarningThresholdMb { get; set; } = 400;
 
             /// <summary>
             /// Error threshold in MB for logs folder size (default: 500 MB)
