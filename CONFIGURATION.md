@@ -23,7 +23,7 @@ You can configure the thresholds for each health check in your `appsettings.json
       "ErrorThresholdMb": null
     },
     "UmbracoLogs": {
-      "WarningThresholdMb": 250,
+      "WarningThresholdMb": 400,
       "ErrorThresholdMb": 500,
       "FileAgeWarningThresholdDays": 550,
       "FileAgeErrorThresholdDays": 730
@@ -95,7 +95,7 @@ You can configure the thresholds for each health check in your `appsettings.json
 
 ### Umbraco Logs Health Check
 
-- **WarningThresholdMb** (default: `250`)  
+- **WarningThresholdMb** (default: `400`)  
   Warning threshold in MB for logs folder size
 
 - **ErrorThresholdMb** (default: `500`)  
