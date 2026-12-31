@@ -24,17 +24,17 @@ public class ThresholdTests
     [Fact]
     public void Logs_size_below_warning_is_ok()
     {
-        var e = Create().Evaluate(StatsTargetKeys.UmbracoLogs, new FolderSizeResult { SizeInBytes = 100L * 1024 * 1024, CalculatedAt = Now }, Now);
+        var e = Create().Evaluate(StatsTargetKeys.UmbracoLogs, new FolderSizeResult { SizeInBytes = 399L * 1024 * 1024, CalculatedAt = Now }, Now);
 
         Assert.Equal(ThresholdLevel.Ok, e.Level);
         Assert.Empty(e.Reasons);
     }
 
     [Theory]
-    [InlineData(250, ThresholdLevel.Warning)]
+    [InlineData(400, ThresholdLevel.Warning)]
     [InlineData(499, ThresholdLevel.Warning)]
     [InlineData(500, ThresholdLevel.Error)]
-    public void Logs_size_thresholds_are_250_and_500_mb(long mb, ThresholdLevel expected)
+    public void Logs_size_thresholds_are_400_and_500_mb(long mb, ThresholdLevel expected)
     {
         var e = Create().Evaluate(StatsTargetKeys.UmbracoLogs, new FolderSizeResult { SizeInBytes = mb * 1024 * 1024, CalculatedAt = Now }, Now);
 
@@ -63,7 +63,7 @@ public class ThresholdTests
     {
         var e = Create().Evaluate(
             StatsTargetKeys.UmbracoLogs,
-            new FolderSizeResult { SizeInBytes = 300L * 1024 * 1024, OldestFileLastWriteTime = Now.AddDays(-800), CalculatedAt = Now },
+            new FolderSizeResult { SizeInBytes = 450L * 1024 * 1024, OldestFileLastWriteTime = Now.AddDays(-800), CalculatedAt = Now },
             Now);
 
         Assert.Equal(ThresholdLevel.Error, e.Level);
